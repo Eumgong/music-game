@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>KEY DUEL - 조성 맞추기 대결</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>:root{--bg:#fff8e7;--a:#2ec4b6;--a-d:#1a8f84;--b:#ffb627;--b-d:#c98400;--ink:#2b3a67;--bad:#ff6b6b;--ok:#8bd450;--card:#ffffff;--font:'Jua','Gaegu','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;touch-action:manipulation}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font);overflow:hidden}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:560px;margin:0 auto;background:var(--bg)}
+.screen{display:none;flex:1;min-height:0}.screen.on{display:flex}
+button{font-family:inherit;color:var(--ink);cursor:pointer}
+/* ---- 처음 화면 ---- */
+#setup{flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+.logo{font-size:44px;line-height:1;letter-spacing:1px;text-shadow:3px 3px 0 var(--b)}
+.logo small{display:block;font-size:15px;text-shadow:none;margin-top:8px;opacity:.75}
+.big{width:100%;max-width:300px;padding:16px;font-size:22px;border:3px solid var(--ink);border-radius:22px;background:var(--card);box-shadow:0 5px 0 var(--ink);transition:transform .1s}
+.big:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.big.sel{background:var(--a);}
+.sub{display:none;gap:10px;width:100%;max-width:300px}.sub.on{display:flex}
+.sub .big{font-size:17px;padding:12px 6px}
+.big.go{background:var(--b);margin-top:6px}
+.big[disabled]{opacity:.4;pointer-events:none}
+.rule{font-size:13px;opacity:.7;max-width:300px;line-height:1.5}
+/* ---- 대결 화면 ---- */
+#play{flex-direction:column}
+.side{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 10px 6px;position:relative}
+.side.flip{transform:rotate(180deg)}
+.side[data-p="0"]{--me:var(--a);--me-d:var(--a-d)}
+.side[data-p="1"]{--me:var(--b);--me-d:var(--b-d)}
+.head{display:flex;align-items:center;gap:8px;height:38px}
+.head .who{font-size:17px;padding:2px 12px;border-radius:14px;background:var(--me);border:2px solid var(--ink)}
+.head .msg{font-size:15px;opacity:.85}
+.char{width:38px;height:38px;flex:none}
+.side.turn .char{animation:hop .7s ease-in-out infinite}
+.side.shock .char{animation:shock .35s}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes shock{0%,100%{transform:scale(1)}30%{transform:scale(1.3) rotate(-8deg)}60%{transform:scale(.9) rotate(6deg)}}
+.kb{position:relative;flex:1 1 0;min-height:58px;max-height:46%;margin-top:4px;border:3px solid var(--ink);border-radius:14px;background:var(--ink);padding:3px;display:flex;gap:2px}
+.wk{flex:1;background:#fff;border-radius:0 0 10px 10px;position:relative;transition:background .12s}
+.bk{position:absolute;top:0;width:10%;height:60%;background:var(--ink);border:2px solid var(--ink);border-radius:0 0 8px 8px;z-index:2;transition:background .12s;margin-left:-5%}
+.bk{box-shadow:0 0 0 2px #fff inset}
+.side:not(.turn) .kb{opacity:.92}
+.side.turn.pick .kb{box-shadow:0 0 0 4px var(--me)}
+.wk.on,.bk.on{background:var(--ok)!important;box-shadow:inset 0 -8px 0 rgba(0,0,0,.12)}
+.wk.on::after,.bk.on::after{content:'★';position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:15px;color:var(--ink)}
+.bk.on::after{bottom:6px;color:#fff}
+.wk.bad,.bk.bad{animation:blink .18s 3}
+@keyframes blink{0%,100%{background:#fff}50%{background:var(--bad)}}
+.bk.bad{animation-name:blinkb}@keyframes blinkb{0%,100%{background:var(--ink)}50%{background:var(--bad)}}
+.panel{flex:0 0 auto;min-height:96px;display:flex;flex-direction:column;justify-content:center;gap:8px;padding-top:8px}
+.panel .q{font-size:19px;text-align:center}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.opt{padding:12px 4px;font-size:17px;border:3px solid var(--ink);border-radius:16px;background:var(--card);box-shadow:0 4px 0 var(--ink)}
+.opt:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.opt.sig{padding:4px 2px}.sigstaff{display:block;width:100%;height:auto;max-height:70px}
+.hintbox{flex:1;min-height:70px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;opacity:.85;padding:0 20px}
+/* ---- 가운데 띠: 타이머 ---- */
+.band{height:76px;flex:none;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;gap:14px;position:relative;overflow:hidden}
+.band .bar{position:absolute;left:0;bottom:0;height:10px;width:100%;background:var(--a);transform-origin:left;transition:background .2s}
+.band .num{font-size:38px;text-align:center;transition:font-size .15s;display:block}
+.numbox{position:absolute;top:0;bottom:0;width:72px;display:flex;align-items:center;justify-content:center}
+.numbox.l{left:8px}.numbox.r{right:8px;transform:rotate(180deg)}
+.band .turnlab{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1}
+.tl{font-size:16px;opacity:.6}
+.tl.flip{transform:rotate(180deg)}
+.tl.mine{opacity:1;font-size:20px}
+.tl[data-p="0"].mine{color:var(--a)}.tl[data-p="1"].mine{color:var(--b)}
+.band.idle .num{opacity:.0}
+.t3 .bar{background:var(--b)}.t2 .bar{background:var(--bad);height:16px}.t1 .bar{background:var(--bad);height:22px}
+.t3 .num{color:var(--b)}.t2 .num{color:var(--bad);font-size:46px;animation:pump .5s infinite}.t1 .num{color:var(--bad);font-size:60px;animation:pump .25s infinite}
+@keyframes pump{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+#app.t2::after,#app.t1::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 40px 8px rgba(255,107,107,.55);animation:edge .6s infinite;z-index:20}
+#app.t1::after{animation-duration:.3s;box-shadow:inset 0 0 60px 14px rgba(255,107,107,.7)}
+@keyframes edge{0%,100%{opacity:.25}50%{opacity:1}}
+.shake{animation:shake .32s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+/* ---- 승리 ---- */
+#win{position:absolute;inset:0;background:rgba(43,58,103,.88);display:none;flex-direction:column;z-index:30;color:#fff}
+#win.on{display:flex}
+#win .half{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:10px}
+#win .half.flip{transform:rotate(180deg)}
+#win .t{font-size:34px}
+#win .k{font-size:15px;opacity:.9}
+#win .btns{display:flex;gap:12px;justify-content:center;padding:6px 14px}
+#win .btns .big{max-width:none;flex:1;font-size:19px}
+.lock{width:90px;height:100px;overflow:visible;margin-bottom:6px}.lock .shackle{transform-origin:20px 34px;animation:unlock .9s ease-out .3s both}
+@keyframes unlock{0%{transform:rotate(0) translateY(0)}100%{transform:rotate(-35deg) translateY(-8px)}}
+.confetti{position:absolute;top:-20px;width:10px;height:14px;animation:fall 2.2s ease-in both;z-index:31;pointer-events:none}
+@keyframes fall{0%{opacity:1}80%{opacity:1}100%{transform:translateY(900px) rotate(540deg);opacity:0}}
+.mute{position:absolute;top:8px;right:8px;z-index:25;display:flex;gap:6px}
+.mute button{width:38px;height:38px;border-radius:50%;border:2px solid var(--ink);background:#fff;font-size:16px;padding:0}
+.mute button.off{opacity:.4}
+#setup .mute{position:absolute}
+
+@media (max-height:760px){.head{height:32px}.char{width:30px;height:30px}.panel{gap:5px;padding-top:4px}.panel .q{font-size:16px}.opts{gap:6px}.opt{padding:8px 2px;font-size:15px;border-width:2px;box-shadow:0 3px 0 var(--ink)}.opt.sig{padding:3px 2px}.sigstaff{max-height:50px}.band{height:64px}.side{padding:5px 8px 4px}}
+.confetti.up{top:auto;bottom:-20px;animation-name:fallup}
+@keyframes fallup{0%{opacity:1}80%{opacity:1}100%{transform:translateY(-900px) rotate(540deg);opacity:0}}
+</style></head>
+<body><div id="app"></div>
+<script>// 조성 이론: 조표 n(−7..+7, 양수=♯ 개수, 음수=♭ 개수)으로 장조/단조와 음계를 계산한다.
+(function () {
+  const SHARP = '♯', FLAT = '♭';
+  const LETTERS = 'FCGDAEB'; // 5도권 순서(F부터)
+  const SCALES = {
+    major: [0, 2, 4, 5, 7, 9, 11],
+    natural: [0, 2, 3, 5, 7, 8, 10],
+    harmonic: [0, 2, 3, 5, 7, 8, 11],
+  };
+  const SIGS = []; for (let n = -7; n <= 7; n++) SIGS.push(n);
+  const mod = (a, m) => ((a % m) + m) % m;
+
+  // 5도권 위치 p의 음 이름 (C=0, G=1, … / F=−1, B♭=−2 …)
+  function fifthName(p) {
+    const letter = LETTERS[mod(p + 1, 7)];
+    return letter + (p >= 6 ? SHARP : p <= -2 ? FLAT : '');
+  }
+  // 으뜸음 이름: 장조는 대문자, 단조는 소문자 (단조는 관계 장조보다 5도권 3칸 위)
+  function tonicName(mode, n) {
+    return mode === 'major' ? fifthName(n) : fifthName(n + 3).toLowerCase();
+  }
+  const keyLabel = (mode, n) => tonicName(mode, n) + (mode === 'major' ? ' 메이저' : ' 마이너');
+  const sigLabel = (n) => (n === 0 ? '조표 없음' : (n > 0 ? SHARP : FLAT) + Math.abs(n) + '개');
+
+  function tonicPc(mode, n) { return mod(7 * n + (mode === 'major' ? 0 : 9), 12); }
+  // mode: 'major' | 'minor', minorType: 'natural' | 'harmonic'
+  function scalePcs(mode, n, minorType) {
+    const kind = mode === 'major' ? 'major' : (minorType || 'natural');
+    const t = tonicPc(mode, n);
+    return SCALES[kind].map((i) => (t + i) % 12);
+  }
+  // 이명동음조: 같은 소리, 다른 표기 (B↔C♭, F♯↔G♭, C♯↔D♭)
+  function enharmonic(n) { return n >= 5 ? n - 12 : n <= -5 ? n + 12 : null; }
+
+  // 선택지 5개: 정답 + 가까운 오답 4개. 정답의 이명동음조와, 서로 이명동음인 쌍은 넣지 않는다.
+  function choices(answer, rng, count) {
+    count = count || 5;
+    const banned = new Set([enharmonic(answer)]);
+    const cands = SIGS.filter((n) => n !== answer && !banned.has(n))
+      .map((n) => ({ n, w: Math.abs(n - answer) + rng() * 1.5 }))
+      .sort((a, b) => a.w - b.w);
+    const picked = [answer];
+    for (const c of cands) {
+      if (picked.length >= count) break;
+      const e = enharmonic(c.n);
+      if (e !== null && picked.includes(e)) continue;
+      picked.push(c.n);
+    }
+    for (let i = picked.length - 1; i > 0; i--) { // 섞기
+      const j = Math.floor(rng() * (i + 1)); [picked[i], picked[j]] = [picked[j], picked[i]];
+    }
+    return picked;
+  }
+
+  const api = { SIGS, tonicName, keyLabel, sigLabel, tonicPc, scalePcs, enharmonic, choices };
+  globalThis.KD = Object.assign(globalThis.KD || {}, { Theory: api });
+  if (typeof module !== 'undefined') module.exports = api;
+})();
+
+// 게임 규칙(화면과 무관): 차례, 힌트 건반, 조성/조표 선택, 5초 제한.
+(function () {
+  const T = (globalThis.KD && globalThis.KD.Theory) || require('./theory.js');
+  const TIME_LIMIT = 5;
+
+  class Game {
+    // opts: { mode:'major'|'minor', minorType:'natural'|'harmonic', rng, startTurn, timeLimit }
+    constructor(opts) {
+      this.rng = opts.rng || Math.random;
+      this.mode = opts.mode;
+      this.minorType = opts.minorType || 'natural';
+      this.limit = opts.timeLimit || TIME_LIMIT;
+      this.n = T.SIGS[Math.floor(this.rng() * T.SIGS.length)];
+      this.scale = new Set(T.scalePcs(this.mode, this.n, this.minorType));
+      this.active = new Set();   // 켜진(잠긴) 건반
+      this.turn = opts.startTurn === undefined ? Math.floor(this.rng() * 2) : opts.startTurn;
+      this.phase = 'pick';       // pick → key → sig → won
+      this.choices = [];
+      this.timeLeft = this.limit;
+      this.winner = null;
+      this.events = [];
+    }
+    drain() { const e = this.events; this.events = []; return e; }
+
+    _pass(reason) {
+      this.events.push({ type: 'fail', reason, player: this.turn });
+      this.turn = 1 - this.turn;
+      this.phase = 'pick';
+      this.choices = [];
+      this.timeLeft = this.limit;
+      this.events.push({ type: 'turn', player: this.turn });
+    }
+    _ask(phase) {
+      this.phase = phase;
+      this.choices = T.choices(this.n, this.rng, 5);
+      this.timeLeft = this.limit;
+    }
+
+    // 건반(0~11)을 누른다. 반환: 'lit' | 'wrong' | 'ignored'
+    pressKey(player, pc) {
+      if (this.phase !== 'pick' || player !== this.turn || this.active.has(pc)) return 'ignored';
+      if (this.scale.has(pc)) {
+        this.active.add(pc);
+        this.events.push({ type: 'lit', pc, player });
+        this._ask('key');
+        return 'lit';
+      }
+      this.events.push({ type: 'wrong', pc, player });
+      this._pass('wrongNote');
+      return 'wrong';
+    }
+    // 조성 선택 (n = 고른 조표 값; 장/단은 한 판에서 고정이라 n으로 충분)
+    answerKey(player, n) {
+      if (this.phase !== 'key' || player !== this.turn) return 'ignored';
+      if (n === this.n) { this.events.push({ type: 'keyOk', player }); this._ask('sig'); return 'ok'; }
+      this._pass('wrongKey'); return 'wrong';
+    }
+    answerSig(player, n) {
+      if (this.phase !== 'sig' || player !== this.turn) return 'ignored';
+      if (n === this.n) {
+        this.phase = 'won'; this.winner = player; this.choices = [];
+        this.events.push({ type: 'win', player });
+        return 'ok';
+      }
+      this._pass('wrongSig'); return 'wrong';
+    }
+    tick(dt) {
+      if (this.phase !== 'key' && this.phase !== 'sig') return;
+      this.timeLeft -= dt;
+      if (this.timeLeft <= 0) { this.timeLeft = 0; this._pass('timeout'); }
+    }
+  }
+  const api = { Game, TIME_LIMIT };
+  globalThis.KD = Object.assign(globalThis.KD || {}, api);
+  if (typeof module !== 'undefined') module.exports = api;
+})();
+
+// 자동 생성 파일 (tools/extract_glyphs.py). 음자리표/임시표 윤곽 — GNU FreeSerif (GPL + 폰트 예외 조항)
+// 좌표계: 폰트 단위, y 위쪽이 +. 오선 기준: 맨 아래 줄 y=-24, 줄 간격 197 단위 (음자리표 3종 모두 동일 기준).
+(function () {
+  const KD = globalThis.KD || (globalThis.KD = {});
+  KD.Glyphs = {"G":{"d":"M434 2Q464 -103 464 -170Q464 -223 427 -257Q390 -291 337 -291Q287 -291 250 -261.5Q213 -232 213 -190Q213 -160 233.5 -133.5Q254 -107 283.5 -107Q313 -107 331.5 -128.5Q350 -150 350 -178Q350 -240 280 -240Q298 -268 338 -268Q353 -268 368.5 -263.5Q384 -259 401 -248Q418 -237 428.5 -213.5Q439 -190 439 -157Q439 -136 411 -6Q389 -12 356 -12Q259 -12 189.5 60Q120 132 120 232Q120 267 131.5 303Q143 339 157.5 366.5Q172 394 200.5 428.5Q229 463 248.5 483.5Q268 504 303 539Q280 621 280 689Q280 779 313 839.5Q346 900 379 900Q389 900 401.5 887Q414 874 426 851Q438 828 446.5 790.5Q455 753 455 710Q455 551 342 447L368 329Q384 332 397 332Q458 332 500 282.5Q542 233 542 162Q542 44 434 2ZM426 746Q426 801 394 801Q358 801 333 748Q308 695 308 630Q308 588 321 557Q359 580 392.5 639.5Q426 699 426 746ZM498 128Q498 183 466 216Q434 249 383 249L428 23Q498 52 498 128ZM407 17 361 247Q334 241 311.5 214Q289 187 289 158Q289 143 295 128.5Q301 114 309.5 104Q318 94 327 86Q336 78 342 74.5Q348 71 348 71L340 66Q307 75 277.5 106Q248 137 248 184Q248 231 277.5 270.5Q307 310 343 323L325 430Q168 299 168 177Q168 104 223 55Q278 6 348 6Q365 6 407 17Z","b":[120,-291,542,900]},"F":{"d":"M564 704Q582 704 594.5 691Q607 678 607 661Q607 644 593 631Q579 618 563 618Q521 618 521 663Q521 681 534 692.5Q547 704 564 704ZM607 469Q607 450 594 437Q581 424 564 424Q521 424 521 469Q521 485 533.5 498Q546 511 564 511Q582 511 594.5 497Q607 483 607 469ZM285 757Q366 757 421 701.5Q476 646 476 569Q476 531 465.5 495Q455 459 432 426.5Q409 394 386 367Q363 340 326 313Q289 286 264 267.5Q239 249 196.5 226Q154 203 135.5 193.5Q117 184 80 166L75 182Q76 183 102 200Q128 217 144 227.5Q160 238 191.5 263Q223 288 244 309.5Q265 331 291.5 363.5Q318 396 334 427Q350 458 361.5 498Q373 538 373 578Q373 735 262 735Q225 735 199 725.5Q173 716 161.5 702Q150 688 145 677.5Q140 667 140 659Q140 644 160 644Q168 644 179 647.5Q190 651 194 651Q221 651 239 634Q257 617 257 592Q257 563 235 544Q213 525 183 525Q144 525 119 548Q94 571 94 607Q94 673 150.5 715Q207 757 285 757Z","b":[75,166,607,757]},"C":{"d":"M372 309Q440 309 481 267Q522 225 522 156Q522 81 473 29.5Q424 -22 353 -22Q292 -22 251 5.5Q210 33 210 82Q210 102 227 119.5Q244 137 266 137Q290 137 306.5 120.5Q323 104 323 82Q323 67 307.5 47.5Q292 28 292 25Q292 7 327 7Q414 7 414 156Q414 196 410 220.5Q406 245 396 255Q386 265 377 267.5Q368 270 350 270Q321 270 301.5 247Q282 224 263 167Q239 301 174 357V-24H136V764H174V382Q239 438 263 571Q288 469 350 469Q368 469 377 471Q386 473 396 483Q406 493 410 517Q414 541 414 582Q414 732 327 732Q292 732 292 715Q292 711 307.5 691.5Q323 672 323 657Q323 635 306.5 618.5Q290 602 266 602Q244 602 227 619.5Q210 637 210 657Q210 706 251 733.5Q292 761 353 761Q424 761 473 709.5Q522 658 522 582Q522 516 481.5 473.5Q441 431 372 431Q337 431 302 444L269 370L302 295Q339 309 372 309ZM99 -24H0V764H99Z","b":[0,-24,522,764]},"sharp":{"d":"M365 24 319 6V-193L275 -209V-10L138 -63V-262L94 -279V-80L50 -96V0L94 17V262L50 245V341L94 358V589L138 606V376L275 429V659L319 675V446L365 464V366L319 348V104L365 122ZM275 88V332L138 279V34Z","b":[50,-279,365,675]},"flat":{"d":"M222 441Q275 441 302 408Q329 375 329 317Q329 273 299.5 234Q270 195 192.5 117Q115 39 56 -34V783L99 802V402Q148 441 222 441ZM232 308Q232 373 183 373Q159 373 134.5 358.5Q110 344 99 319V87Q159 155 195.5 214.5Q232 274 232 308Z","b":[56,-34,329,802]}};
+  KD.GlyphStaff = { space: 197, bottom: -24 };
+})();
+
+// 조표를 오선보(높은음자리표 + ♯/♭)로 그린다. 음자리표·임시표 윤곽은 glyphs.js.
+(function () {
+  const G = globalThis.KD.Glyphs, GS = globalThis.KD.GlyphStaff;
+  const S = 10, YB = 60, INK = '#2b3a67';
+  // 높은음자리표에서 조표가 놓이는 위치 (맨 아래 줄 = 0, 반 칸 = 1)
+  const SHARP_POS = [8, 5, 9, 6, 3, 7, 4]; // F C G D A E B
+  const FLAT_POS = [4, 7, 3, 6, 2, 5, 1];  // B E A D G C F
+  const f1 = (n) => Math.round(n * 10) / 10;
+
+  function clef() {
+    const g = G.G, k = S / GS.space;
+    return `<path transform="translate(${f1(4 - g.b[0] * k)},${YB}) scale(${k.toFixed(5)},${(-k).toFixed(5)}) translate(0,${-GS.bottom})" d="${g.d}" fill="${INK}"/>`;
+  }
+  function acc(kind, cx, pos, h) {
+    const g = G[kind], k = h / (g.b[3] - g.b[1]);
+    const gcx = (g.b[0] + g.b[2]) / 2;
+    const gcy = kind === 'flat' ? g.b[1] + (g.b[3] - g.b[1]) * 0.36 : (g.b[1] + g.b[3]) / 2;
+    return `<path transform="translate(${f1(cx)},${f1(YB - pos * S / 2)}) scale(${k.toFixed(5)},${(-k).toFixed(5)}) translate(${-gcx},${-gcy})" d="${g.d}" fill="${INK}"/>`;
+  }
+  // n: −7..+7 (양수 ♯ 개수, 음수 ♭ 개수)
+  function sigSvg(n) {
+    const lines = [0, 1, 2, 3, 4].map((i) => `<line x1="2" x2="128" y1="${YB - i * S}" y2="${YB - i * S}" stroke="${INK}" stroke-width="1.3"/>`).join('');
+    let a = '';
+    for (let i = 0; i < Math.abs(n); i++) {
+      a += n > 0 ? acc('sharp', 38 + i * 11, SHARP_POS[i], 2.9 * S) : acc('flat', 38 + i * 11, FLAT_POS[i], 2.5 * S);
+    }
+    return `<svg class="sigstaff" viewBox="0 6 130 76" aria-label="조표" role="img">${lines}${clef()}${a}</svg>`;
+  }
+  globalThis.KD = Object.assign(globalThis.KD, { Staff: { sigSvg } });
+  if (typeof module !== 'undefined') module.exports = { sigSvg };
+})();
+
+// 소리: 건반음, 효과음, 타이머 똑딱, 잔잔한 브금(조성감이 없는 온음음계 + 증3화음)
+(function () {
+  let ctx = null, master = null, bgmOut = null;
+  const MASTER_GAIN = 1.8, BGM_GAIN = 0.28;
+  // 0.5초짜리 무음 WAV (8kHz, 16bit, 모노)를 만들어 data 주소로 돌려준다
+  function silentWavUri() {
+    const n = 4000, buf = new Uint8Array(44 + n * 2), v = new DataView(buf.buffer);
+    const str = (o, t) => { for (let i = 0; i < t.length; i++) buf[o + i] = t.charCodeAt(i); };
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, 'data'); v.setUint32(40, n * 2, true);
+    let bin = ''; for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+    return 'data:audio/wav;base64,' + btoa(bin);
+  }
+  // 아이폰은 무음 스위치가 켜져 있으면 웹오디오가 안 들린다. 소리 없는 <audio>를 재생해 '미디어 재생' 모드로 바꾼다.
+  function unlockSilentSwitch() {
+    try {
+      const a = document.createElement('audio');
+      a.src = silentWavUri(); a.loop = true; a.setAttribute('playsinline', ''); a.volume = 0.01;
+      const p = a.play(); if (p && p.catch) p.catch(() => {});
+    } catch (_) {}
+  }
+  const A = {
+    muted: false, bgmMuted: false,
+    ensure() {
+      if (!ctx) {
+        const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+        master = ctx.createGain(); master.gain.value = this.muted ? 0 : MASTER_GAIN;
+        // 소리가 겹쳐도 찢어지지 않도록 컴프레서를 거쳐 내보낸다
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -10; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.15;
+        master.connect(comp); comp.connect(ctx.destination); this._out = comp;
+        unlockSilentSwitch();
+        bgmOut = ctx.createGain(); bgmOut.gain.value = this.bgmMuted ? 0 : BGM_GAIN; bgmOut.connect(master);
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    },
+    setMuted(m) { this.muted = m; if (master) master.gain.value = m ? 0 : MASTER_GAIN; },
+    setBgmMuted(m) { this.bgmMuted = m; if (bgmOut) bgmOut.gain.value = m ? 0 : BGM_GAIN; },
+    tone(freq, o) {
+      if (!this.ensure() || this.muted) return;
+      o = o || {};
+      const t0 = ctx.currentTime + (o.delay || 0), dur = o.dur || 0.25;
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = o.type || 'triangle'; osc.frequency.setValueAtTime(freq, t0);
+      if (o.slide) osc.frequency.exponentialRampToValueAtTime(o.slide, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(o.vol || 0.2, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g); g.connect(o.bgm ? bgmOut : master);
+      osc.start(t0); osc.stop(t0 + dur + 0.05);
+    },
+    key(pc) { const f = 261.63 * Math.pow(2, pc / 12); this.tone(f, { dur: 0.7, vol: 0.3 }); this.tone(f * 2, { dur: 0.4, vol: 0.12, type: 'sine' }); },
+    wrong() { this.tone(200, { type: 'square', dur: 0.3, vol: 0.2, slide: 140 }); },
+    right() { [659, 880].forEach((f, i) => this.tone(f, { dur: 0.18, vol: 0.2, type: 'sine', delay: i * 0.08 })); },
+    tick(level) { this.tone(level === 3 ? 1000 : level === 2 ? 760 : 560, { dur: 0.06, vol: level === 3 ? 0.2 : 0.16, type: 'square' }); },
+    timeout() { this.tone(220, { type: 'sawtooth', dur: 0.5, vol: 0.2, slide: 110 }); },
+    win() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, { dur: 0.3, vol: 0.22, delay: i * 0.1 })); },
+    // ---- 브금: 132BPM, 8분음표 단위. 장3화음이 온음씩(C→D→E→F♯→G♯→B♭) 2마디마다 옮겨 가서 한 조성에 머물지 않는다(정답 힌트 방지).
+    // 리듬(킥·스네어·하이햇) + 튀는 베이스 + 아르페지오 + 짧은 멜로디.
+    BPM: 132,
+    // e번째 8분음표에서 울릴 소리 목록(순수 계산 → 시험 가능)
+    bgmEvents(e) {
+      const ROOTS = [130.81, 146.83, 164.81, 185.0, 207.65, 233.08];
+      const MAJ = [1, 1.2599, 1.4983], PENTA = [1, 1.125, 1.25, 1.5, 1.6667];
+      const MEL = [[2, 3, 4, 3], [3, 2, 1, 2], [4, 3, 2, 0], [1, 2, 3, 2]];
+      const bar = Math.floor(e / 8), s8 = e % 8, root = ROOTS[Math.floor(e / 16) % 6];
+      const ev = [];
+      if (s8 === 0 || s8 === 4 || (s8 === 6 && bar % 2)) ev.push({ k: 'kick' });
+      if (s8 === 2 || s8 === 6) ev.push({ k: 'snare' });
+      ev.push({ k: 'hat', v: s8 % 2 ? 1 : 0.5 });
+      const bassAt = { 0: 0, 2: 0, 3: 2, 4: 0, 6: 0, 7: 2 };
+      if (s8 in bassAt) ev.push({ k: 'bass', f: (root / 2) * MAJ[bassAt[s8]] });
+      const arp = bar % 2 ? [2, 1, 0, 1, 2, 1, 0, 1] : [0, 1, 2, 1, 0, 1, 2, 1];
+      ev.push({ k: 'arp', f: root * 2 * MAJ[arp[s8]] });
+      const mi = [0, 3, 4, 6].indexOf(s8);
+      if (mi >= 0) ev.push({ k: 'mel', f: root * 4 * PENTA[MEL[bar % 4][mi]] });
+      return ev;
+    },
+    noise(dur, vol, hp, t) {
+      if (!this._nb) { this._nb = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate); const d = this._nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = this._nb; f.type = 'highpass'; f.frequency.value = hp;
+      g.gain.setValueAtTime(vol, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + dur);
+      src.connect(f); f.connect(g); g.connect(bgmOut); src.start(ctx.currentTime + t); src.stop(ctx.currentTime + t + dur + 0.02);
+    },
+    bgmOn: false, _timer: 0, _next: 0, _beat: 0,
+    bgmStart() {
+      if (this.bgmOn || !this.ensure()) return;
+      this.bgmOn = true; this._next = ctx.currentTime + 0.1; this._beat = 0;
+      this._timer = setInterval(() => this._sched(), 30);
+    },
+    bgmStop() { this.bgmOn = false; clearInterval(this._timer); },
+    _sched() {
+      const step = 60 / this.BPM / 2;
+      while (this._next < ctx.currentTime + 0.15) {
+        const t = this._next - ctx.currentTime;
+        for (const o of this.bgmEvents(this._beat)) {
+          if (o.k === 'kick') this.tone(120, { dur: 0.16, vol: 0.22, type: 'sine', slide: 45, delay: t, bgm: true });
+          else if (o.k === 'snare') { this.noise(0.12, 0.13, 1800, t); this.tone(190, { dur: 0.08, vol: 0.06, type: 'triangle', delay: t, bgm: true }); }
+          else if (o.k === 'hat') this.noise(0.04, 0.05 * o.v, 7000, t);
+          else if (o.k === 'bass') this.tone(o.f, { dur: step * 1.6, vol: 0.22, type: 'triangle', delay: t, bgm: true });
+          else if (o.k === 'arp') this.tone(o.f, { dur: step * 1.1, vol: 0.07, type: 'square', delay: t, bgm: true });
+          else if (o.k === 'mel') this.tone(o.f, { dur: step * 1.8, vol: 0.14, type: 'triangle', delay: t, bgm: true });
+        }
+        this._beat++; this._next += step;
+      }
+    },
+  };
+  globalThis.KD = Object.assign(globalThis.KD || {}, { Audio: A });
+  if (typeof module !== 'undefined') module.exports = A;
+})();
+
+// 화면: 위아래 마주보기, 건반 두 벌, 선택지 패널, 타이머 연출.
+(function () {
+  const { Theory: T, Game, Audio } = globalThis.KD;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+  const WHITE = [0, 2, 4, 5, 7, 9, 11], BLACK = { 1: 0, 3: 1, 6: 3, 8: 4, 10: 5 };
+  const NAMES = ['A', 'B'];
+
+  const charSvg = (c) => `<svg class="char" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="15" r="11" fill="${c}" stroke="#2b3a67" stroke-width="3"/><circle cx="20" cy="15" r="4" fill="#fff8e7" stroke="#2b3a67" stroke-width="2"/><rect x="17" y="25" width="6" height="12" rx="2" fill="${c}" stroke="#2b3a67" stroke-width="2.5"/><rect x="23" y="30" width="6" height="3" fill="${c}" stroke="#2b3a67" stroke-width="2"/><circle cx="15.5" cy="14" r="2" fill="#2b3a67"/><circle cx="24.5" cy="14" r="2" fill="#2b3a67"/></svg>`;
+  const lockSvg = `<svg class="lock" viewBox="-8 -10 56 64" overflow="visible"><path class="shackle" d="M11 20V13a9 9 0 0 1 18 0v7" fill="none" stroke="#ffb627" stroke-width="4.5" stroke-linecap="round"/><rect x="5" y="20" width="30" height="21" rx="6" fill="#ffb627" stroke="#fff8e7" stroke-width="2.5"/><circle cx="20" cy="30" r="3.4" fill="#2b3a67"/></svg>`;
+
+  function kbHtml(p) {
+    const w = WHITE.map((pc) => `<div class="wk" data-pc="${pc}"></div>`).join('');
+    const b = Object.keys(BLACK).map((pc) => `<div class="bk" data-pc="${pc}" style="left:${((BLACK[pc] + 1) * 100) / 7}%"></div>`).join('');
+    return `<div class="kb" data-p="${p}">${w}${b}</div>`;
+  }
+  function sideHtml(p) {
+    const c = p ? '#ffb627' : '#2ec4b6';
+    return `<section class="side ${p ? 'flip' : ''}" data-p="${p}">
+<div class="head">${charSvg(c)}<span class="who">${NAMES[p]}</span><span class="msg"></span></div>
+${kbHtml(p)}<div class="panel"></div></section>`;
+  }
+
+  function start() {
+    const app = $('#app');
+    app.innerHTML = `
+<div class="screen on" id="setup">
+ <div class="mute"><button id="m-bgm" title="브금">♪</button><button id="m-snd" title="소리">🔊</button></div>
+ <div class="logo">KEY DUEL<small>조성 맞추기 대결</small></div>
+ <button class="big" data-mode="major">메이저</button>
+ <button class="big" data-mode="minor">마이너</button>
+ <div class="sub" id="sub"><button class="big" data-mt="natural">자연단음계</button><button class="big" data-mt="harmonic">화성단음계</button></div>
+ <button class="big go" id="go" disabled>시작!</button>
+ <div class="rule">건반을 눌러 조성의 음을 찾고,<br>조성과 조표를 먼저 맞히면 승리!</div>
+</div>
+<div class="screen" id="play">${sideHtml(1)}<div class="band idle" id="band"><span class="numbox l"><span class="num"></span></span><div class="turnlab"><span class="tl flip" data-p="1"></span><span class="tl" data-p="0"></span></div><span class="numbox r"><span class="num"></span></span><div class="bar" id="bar"></div></div>${sideHtml(0)}
+ <div id="win"><div class="half flip" data-p="1"></div><div class="btns"><button class="big" id="again">다시 하기</button><button class="big" id="home">처음으로</button></div><div class="half" data-p="0"></div></div>
+</div>`;
+
+    const st = { mode: null, mt: null, game: null, raf: 0, last: 0, lastHalf: -1, shown: '' };
+    const sides = [$('.side[data-p="0"]'), $('.side[data-p="1"]')];
+
+    // ---- 처음 화면 ----
+    function refreshSetup() {
+      $$('[data-mode]').forEach((b) => b.classList.toggle('sel', b.dataset.mode === st.mode));
+      $('#sub').classList.toggle('on', st.mode === 'minor');
+      $$('[data-mt]').forEach((b) => b.classList.toggle('sel', b.dataset.mt === st.mt));
+      $('#go').disabled = !(st.mode === 'major' || (st.mode === 'minor' && st.mt));
+    }
+    $$('[data-mode]').forEach((b) => b.addEventListener('click', () => { Audio.ensure(); st.mode = b.dataset.mode; if (st.mode === 'major') st.mt = null; refreshSetup(); }));
+    $$('[data-mt]').forEach((b) => b.addEventListener('click', () => { st.mt = b.dataset.mt; refreshSetup(); }));
+    $('#go').addEventListener('click', newGame);
+    $('#again').addEventListener('click', newGame);
+    $('#home').addEventListener('click', () => { stopLoop(); show('setup'); });
+    function show(id) { $$('.screen').forEach((s) => s.classList.toggle('on', s.id === id)); $('#win').classList.remove('on'); app.className = ''; }
+
+    // 소리 버튼
+    let snd = true, bgm = true;
+    $('#m-snd').addEventListener('click', (e) => { snd = !snd; Audio.setMuted(!snd); e.currentTarget.classList.toggle('off', !snd); });
+    $('#m-bgm').addEventListener('click', (e) => { bgm = !bgm; Audio.setBgmMuted(!bgm); e.currentTarget.classList.toggle('off', !bgm); });
+
+    // ---- 새 판 ----
+    function newGame() {
+      Audio.ensure(); Audio.bgmStart();
+      st.shown = '';
+      st.game = new Game({ mode: st.mode, minorType: st.mt || 'natural' });
+      $$('.confetti').forEach((c) => c.remove());
+      show('play'); renderAll();
+      st.last = performance.now(); st.lastHalf = -1;
+      cancelAnimationFrame(st.raf); st.raf = requestAnimationFrame(frame);
+    }
+    function stopLoop() { cancelAnimationFrame(st.raf); st.game = null; }
+
+    // ---- 건반 입력 ----
+    $$('.kb').forEach((kb) => kb.addEventListener('pointerdown', (e) => {
+      const k = e.target.closest('[data-pc]'); if (!k || !st.game) return;
+      const p = +kb.dataset.p, pc = +k.dataset.pc, g = st.game;
+      if (g.phase !== 'pick' || p !== g.turn || g.active.has(pc)) return;
+      g.pressKey(p, pc); handle();
+    }));
+    // 선택지 입력
+    $$('.panel').forEach((pn) => pn.addEventListener('pointerdown', (e) => {
+      const o = e.target.closest('[data-n]'); if (!o || !st.game) return;
+      const p = +pn.parentNode.dataset.p, g = st.game, n = +o.dataset.n;
+      if (g.phase === 'key') g.answerKey(p, n); else if (g.phase === 'sig') g.answerSig(p, n);
+      handle();
+    }));
+
+    // ---- 이벤트 처리(소리/진동/흔들림) ----
+    function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} }
+    function replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+    function handle() {
+      const g = st.game;
+      for (const ev of g.drain()) {
+        if (ev.type === 'lit') Audio.key(ev.pc);
+        else if (ev.type === 'wrong') {
+          Audio.wrong(); buzz([60, 40, 60]); replay(app, 'shake');
+          $$(`[data-pc="${ev.pc}"]`).forEach((k) => replay(k, 'bad'));
+          replay(sides[ev.player], 'shock');
+        } else if (ev.type === 'keyOk') Audio.right();
+        else if (ev.type === 'fail') {
+          if (ev.reason === 'timeout') { Audio.timeout(); buzz(200); }
+          else if (ev.reason !== 'wrongNote') { Audio.wrong(); buzz([60, 40, 60]); replay(app, 'shake'); }
+          replay(sides[ev.player], 'shock');
+        } else if (ev.type === 'win') { Audio.win(); buzz([80, 60, 80, 60, 160]); showWin(ev.player); }
+      }
+      renderAll();
+    }
+
+    // ---- 그리기 ----
+    function draw() {
+      const g = st.game; if (!g) return;
+      sides.forEach((sd, p) => {
+        const mine = g.turn === p && g.phase !== 'won';
+        sd.classList.toggle('turn', mine);
+        sd.classList.toggle('pick', mine && g.phase === 'pick');
+        $$('[data-pc]', sd).forEach((k) => k.classList.toggle('on', g.active.has(+k.dataset.pc)));
+        const panel = $('.panel', sd), msg = $('.msg', sd);
+        if (!mine) { panel.innerHTML = `<div class="hintbox">${g.phase === 'won' ? '' : '상대 차례예요. 잘 지켜봐요!'}</div>`; msg.textContent = ''; return; }
+        if (g.phase === 'pick') { panel.innerHTML = `<div class="hintbox">내 차례! 건반을 눌러 조성의 음을 찾아봐요</div>`; msg.textContent = '내 차례'; return; }
+        const isKey = g.phase === 'key';
+        const lab = (n) => (isKey ? T.keyLabel(g.mode, n) : KD.Staff.sigSvg(n));
+        panel.innerHTML = `<div class="q">${isKey ? '무슨 조성일까요?' : '오선에 맞는 조표는?'}</div><div class="opts">${g.choices.map((n) => `<button class="opt ${isKey ? '' : 'sig'}" data-n="${n}">${lab(n)}</button>`).join('')}</div>`;
+        msg.textContent = isKey ? '조성 고르기' : '조표 고르기';
+      });
+      // 가운데 띠 문구: 각자 자기 쪽을 향해, 자기 기준(내 차례/상대 차례)으로 보여 준다
+      $$('.tl').forEach((el) => {
+        const p = +el.dataset.p, mine = g.turn === p && g.phase !== 'won';
+        el.textContent = g.phase === 'won' ? '' : mine ? '내 차례!' : '상대 차례';
+        el.classList.toggle('mine', mine);
+      });
+    }
+    // 같은 상태면 다시 그리지 않는다(선택지를 누르는 도중 버튼이 바뀌어 터치가 끊기는 것을 방지)
+    function renderAll() {
+      const g = st.game; if (!g) return;
+      const sig = [g.turn, g.phase, g.choices.join(), [...g.active].join()].join('|');
+      if (sig === st.shown) return;
+      st.shown = sig; draw();
+    }
+
+    function renderTimer() {
+      const g = st.game, asking = g.phase === 'key' || g.phase === 'sig';
+      const band = $('#band');
+      band.classList.toggle('idle', !asking);
+      const left = g.timeLeft, sec = Math.ceil(left);
+      const lvl = !asking ? 0 : left <= 1 ? 1 : left <= 2 ? 2 : left <= 3 ? 3 : 0;
+      ['t1', 't2', 't3'].forEach((c) => { band.classList.toggle(c, lvl === +c[1]); app.classList.toggle(c, lvl === +c[1] && lvl <= 2); });
+      $$('.num').forEach((n) => { n.textContent = asking ? sec : ''; });
+      $('#bar').style.transform = `scaleX(${asking ? Math.max(0, left / g.limit) : 0})`;
+      if (asking && lvl) { // 똑딱: 3~2초는 1초마다, 1초 이하는 0.5초마다
+        const half = Math.ceil(left * (lvl === 1 ? 2 : 1));
+        if (half !== st.lastHalf) { st.lastHalf = half; Audio.tick(lvl); if (lvl === 1) buzz(25); }
+      } else if (!asking) st.lastHalf = -1;
+    }
+    function frame(now) {
+      const g = st.game; if (!g) return;
+      st.raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.1, (now - st.last) / 1000); st.last = now;
+      g.tick(dt); handle(); renderTimer();
+    }
+    // ---- 승리 ----
+    function showWin(p) {
+      const w = $('#win'); w.classList.add('on');
+      $$('.half', w).forEach((h) => {
+        const me = +h.dataset.p === p;
+        h.innerHTML = me ? `${lockSvg}<div class="t">${NAMES[p]} 승리!</div><div class="k">${T.keyLabel(st.game.mode, st.game.n)} · ${T.sigLabel(st.game.n)}</div>`
+          : `<div class="t">아쉬워요!</div><div class="k">정답은 ${T.keyLabel(st.game.mode, st.game.n)} (${T.sigLabel(st.game.n)})</div>`;
+      });
+      const cols = ['#2ec4b6', '#ffb627', '#ff6b6b', '#8bd450', '#fff8e7'];
+      for (let i = 0; i < 26; i++) { const c = document.createElement('div'); c.className = 'confetti' + (p === 1 ? ' up' : ''); c.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % 5]};animation-delay:${Math.random() * .8}s`; w.appendChild(c); setTimeout(() => c.remove(), 3500); }
+      app.className = '';
+    }
+    // 아이폰 등에서 소리가 멈춰 있으면(백그라운드 복귀 등) 터치할 때 다시 깨운다
+    document.addEventListener('pointerdown', () => Audio.ensure(), true);
+    // 브금은 첫 터치 이후에만, 화면이 가려지면 멈춘다
+    document.addEventListener('visibilitychange', () => { if (document.hidden) Audio.bgmStop(); else if (st.game && $('#play').classList.contains('on')) Audio.bgmStart(); });
+    globalThis.KD.debug = { st, handle, renderAll };
+  }
+  globalThis.KD = Object.assign(globalThis.KD, { start });
+})();
+
+document.addEventListener('DOMContentLoaded',()=>KD.start());</script></body></html>
